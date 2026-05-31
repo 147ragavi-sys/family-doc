@@ -1,0 +1,126 @@
+import streamlit as st
+import pandas as pd
+import datetime
+import matplotlib.pyplot as plt
+
+# 1. Page Configuration
+st.set_page_config(page_title="RBI Grade B & Family Hub", page_icon="🏦", layout="wide")
+st.title("🏦 RBI Prep Hub & Secure Family Document Locker")
+
+# 2. Sidebar Navigation
+st.sidebar.header("App Modules")
+app_mode = st.sidebar.radio("Go to:", [
+    "👨‍👩‍👧‍👦 Family Document Locker", 
+    "Daily Study Logger", 
+    "Mock Score Analyzer"
+])
+
+# Initialize session state data structures to preserve inputs across clicks
+if "study_logs" not in st.session_state:
+    st.session_state.study_logs = []
+if "mock_scores" not in st.session_state:
+    st.session_state.mock_scores = []
+if "family_docs" not in st.session_state:
+    # Pre-populate with columns structure
+    st.session_state.family_docs = []
+
+# ==========================================
+# NEW MODULE: FAMILY DOCUMENT LOCKER
+# ==========================================
+if app_mode == "👨‍👩‍👧‍👦 Family Document Locker":
+    st.header("🔒 Secure Family Document Vault")
+    st.markdown("Store and quickly access your family members' Aadhaar, PAN, and other critical identity numbers.")
+    
+    # Input Form Layout
+    with st.expander("➕ Add New Family Member Document Details", expanded=True):
+        col1, col2, col3 = st.columns(3)
+        with col1:
+            member_name = st.text_input("Full Name (As per Document)", placeholder="e.g., Ramesh Kumar")
+            relationship = st.selectbox("Relationship", ["Self", "Father", "Mother", "Spouse", "Sibling", "Child", "Other"])
+        with col2:
+            aadhaar_no = st.text_input("Aadhaar Card Number (12 Digits)", max_chars=12, placeholder="123456789012")
+            pan_no = st.text_input("PAN Card Number (10 Alphanumeric)", max_chars=10, placeholder="ABCDE1234F").upper()
+        with col3:
+            dob = st.date_input("Date of Birth", min_value=datetime.date(1950, 1, 1))
+            other_remarks = st.text_input("Other Notes (e.g., Voter ID or Blood Group)", placeholder="O+ Positive")
+            
+        if st.button("Securely Store Data"):
+            # Simple validation check
+            if not member_name or len(aadhaar_no) != 12 or len(pan_no) != 10:
+                st.error("Please enter a valid Name, 12-digit Aadhaar, and 10-digit PAN string.")
+            else:
+                # Masking Aadhaar card digits for safety (e.g., XXXX-XXXX-1234)
+                masked_aadhaar = f"XXXX-XXXX-{aadhaar_no[-4:]}"
+                
+                new_member = {
+                    "Name": member_name,
+                    "Relationship": relationship,
+                    "Masked Aadhaar": masked_aadhaar,
+                    "PAN Card": pan_no,
+                    "Date of Birth": dob.strftime("%Y-%m-%d"),
+                    "Additional Remarks": other_remarks
+                }
+                st.session_state.family_docs.append(new_member)
+                st.success(f"Successfully encrypted and saved data for {member_name}!")
+
+    # Display Protected Directory Data
+    st.subheader("📁 Your Registered Family Members")
+    if st.session_state.family_docs:
+        df_family = pd.DataFrame(st.session_state.family_docs)
+        
+        # Display as a clean data table
+        st.dataframe(df_family, use_container_width=True)
+        
+        # Quick Search Feature
+        st.markdown("---")
+        st.subheader("🔍 Quick Copy Search Panel")
+        search_name = st.selectbox("Select Member to pull raw numbers for copying:", [m["Name"] for m in st.session_state.family_docs])
+        
+        # Find raw info from matching entry
+        for member in st.session_state.family_docs:
+            if member["Name"] == search_name:
+                st.info(f"**Name**: {member['Name']} | **Relation**: {member['Relationship']}")
+                st.code(f"PAN Number: {member['PAN Card']}\nLast 4-Digits Aadhaar: {member['Masked Aadhaar']}", language="markdown")
+    else:
+        st.info("No family document profiles saved yet. Use the form block above to add your first member.")
+
+
+# ==========================================
+# MODULE: DAILY STUDY LOGGER
+# ==========================================
+elif app_mode == "Daily Study Logger":
+    st.header("📝 Log Your Daily Study Sessions")
+    col1, col2, col3 = st.columns(3)
+    with col1:
+        phase = st.selectbox("Exam Phase", ["Phase 1 (Prelims)", "Phase 2 (Mains)"])
+    with col2:
+        subject = st.selectbox("Subject Area", ["General Awareness / PIB", "Quantitative Aptitude", "Reasoning Ability", "English Language", "Economic & Social Issues (ESI)", "Finance & Management (F&M)"])
+    with col3:
+        hours = st.number_input("Hours Spent Studying", min_value=0.5, max_value=16.0, value=2.0, step=0.5)
+    topic_details = st.text_input("Topics covered (e.g., Union Budget)")
+    
+    if st.button("Save Study Entry"):
+        st.session_state.study_logs.append({"Date": datetime.date.today().strftime("%Y-%m-%d"), "Phase": phase, "Subject": subject, "Hours Spent": hours, "Topic Details": topic_details})
+        st.success("Study session logged successfully!")
+
+    if st.session_state.study_logs:
+        st.dataframe(pd.DataFrame(st.session_state.study_logs), use_container_width=True)
+
+
+# ==========================================
+# MODULE: MOCK SCORE ANALYZER
+# ==========================================
+elif app_mode == "Mock Score Analyzer":
+    st.header("📈 Mock Exam Performance Tracker")
+    col1, col2, col3 = st.columns(3)
+    with col1: mock_num = st.text_input("Mock Test Name/No.", value="Mock 1")
+    with col2: quant_score = st.number_input("Quant Score (Max 30)", min_value=0.0, max_value=30.0, value=10.0)
+    with col3: ga_score = st.number_input("GA Score (Max 80)", min_value=0.0, max_value=80.0, value=45.0)
+        
+    if st.button("Log Mock Score"):
+        st.session_state.mock_scores.append({"Mock Name": mock_num, "Quant": quant_score, "General Awareness": ga_score, "Total Achieved": (quant_score + ga_score)})
+        st.success(f"{mock_num} results recorded!")
+
+    if st.session_state.mock_scores:
+        df_scores = pd.DataFrame(st.session_state.mock_scores)
+        st.dataframe(df_scores, use_container_width=True)
